@@ -84,9 +84,10 @@ Pestaña **Embarques**. Suma el costo de todas las horas trabajadas por distinto
 Filtros:
 - **Rango de fechas** (con atajos: ciclo recién cerrado, en curso, mes en curso, todo).
 - **Cliente**.
+- **Departamento (multiselección)**: "Todos los departamentos" o uno o varios a la vez.
 - **Embarque (código)** para buscar uno específico.
 
-Muestra, por embarque: cliente(s), turnos, personas, horas, costo y % del total. Se descarga en **CSV** o **Excel** (dos hojas: resumen y detalle).
+Muestra, por embarque: cliente(s), departamento(s), turnos, personas, horas, costo y % del total. Se descarga en **CSV** o **Excel** (dos hojas: resumen y detalle); las descargas respetan los filtros aplicados.
 
 **Fila “(sin embarque)”**: las horas que no están asignadas a ningún contenedor (turnos registrados sin embarque, o con detalle parcial) se agrupan en una fila al final llamada “(sin embarque)”, resaltada en ámbar. Un KPI arriba muestra cuántas horas y cuánto costo quedaron sin asignar a un contenedor.
 
@@ -151,7 +152,7 @@ Pestaña **Usuarios** (visible solo para administradores).
 |---|---|---|
 | Semana | Resumen diario (filtro por departamento) | CSV |
 | Semana | Horas por colaborador del ciclo | CSV |
-| Embarques | Costo por embarque (filtros de cliente/fecha/código) | CSV y Excel |
+| Embarques | Costo por embarque (filtros de cliente/departamento/fecha/código) | CSV y Excel |
 | Tablero | Por cliente / departamento / colaborador | Excel |
 | Tablero | Detalle de turnos | Excel |
 | Ajustes | Exportar todo | CSV |

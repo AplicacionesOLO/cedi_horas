@@ -432,7 +432,7 @@ function costoPorEmbarque(turnosRaw, tarifa, bloqueMin = 1, umbral = UMBRAL_EXTR
   const m = new Map();
   const acumular = (codigo, horas, costo, t, normales = 0, extra = 0) => {
     const a = m.get(codigo) || {
-      codigo, horas: 0, normales: 0, extra: 0, costo: 0, turnos: 0, clientes: new Set(), colaboradores: new Set(),
+      codigo, horas: 0, normales: 0, extra: 0, costo: 0, turnos: 0, clientes: new Set(), departamentos: new Set(), colaboradores: new Set(),
       primera: t.fecha, ultima: t.fecha,
     };
     a.horas += horas;
@@ -441,6 +441,7 @@ function costoPorEmbarque(turnosRaw, tarifa, bloqueMin = 1, umbral = UMBRAL_EXTR
     a.costo += costo;
     a.turnos += 1;
     if (t.cliente) a.clientes.add(t.cliente);
+    if (t.departamento) a.departamentos.add(t.departamento);
     if (t.colaborador) a.colaboradores.add(t.colaborador);
     if (t.fecha < a.primera) a.primera = t.fecha;
     if (t.fecha > a.ultima) a.ultima = t.fecha;
@@ -475,6 +476,7 @@ function costoPorEmbarque(turnosRaw, tarifa, bloqueMin = 1, umbral = UMBRAL_EXTR
       turnos: x.turnos,
       personas: x.colaboradores.size,
       clientes: [...x.clientes].sort(),
+      departamentos: [...x.departamentos].sort(),
       primera: x.primera,
       ultima: x.ultima,
       sinEmbarque: x.codigo === SIN_EMBARQUE,
@@ -2313,7 +2315,7 @@ function BitacoraPanel({ datos, setDatos, registrar, abierta, setAbierta }) {
    8b. PANTALLA · COSTO POR EMBARQUE
    Suma el costo de todas las horas trabajadas por distintos
    colaboradores registradas bajo un mismo embarque.
-   Filtros: cliente, código de embarque y rango de fechas.
+   Filtros: cliente, departamento, código de embarque y rango de fechas.
    ════════════════════════════════════════════════════════ */
 
 function Embarques({ datos }) {
@@ -2328,6 +2330,9 @@ function Embarques({ datos }) {
   const [hasta, setHasta] = useState(cicloDef.fin);
   const [fCliente, setFCliente] = useState("");
   const [busca, setBusca] = useState("");   // filtra por código de embarque
+  // Filtro por departamento (multi-selección). [] = todos.
+  const [fDeptos, setFDeptos] = useState([]);
+  const toggleDepto = (d) => setFDeptos(p => p.includes(d) ? p.filter(x => x !== d) : [...p, d]);
 
   // Atajos de rango: último ciclo cerrado, ciclo en curso, mes en curso, todo.
   const rangoCiclo = (off) => { const c = ciclo(new Date(), off); setDesde(c.inicio); setHasta(c.fin); };
@@ -2340,12 +2345,13 @@ function Embarques({ datos }) {
   };
 
   // Anotar extra diario sobre TODOS los turnos primero (para que el umbral por
-  // día/colaborador vea todos sus procesos), y luego filtrar por rango y cliente.
+  // día/colaborador vea todos sus procesos), y luego filtrar por rango, cliente y departamento.
   const turnosAnot = useMemo(() => anotarExtra(datos.turnos, UM, bloque), [datos.turnos, UM, bloque]);
   const turnosRango = useMemo(() => turnosAnot.filter(t =>
     (!desde || t.fecha >= desde) && (!hasta || t.fecha <= hasta) &&
-    turnoTocaCliente(t, fCliente)
-  ), [turnosAnot, desde, hasta, fCliente]);
+    turnoTocaCliente(t, fCliente) &&
+    (fDeptos.length === 0 || fDeptos.includes(t.departamento))
+  ), [turnosAnot, desde, hasta, fCliente, fDeptos]);
 
   // Costo agregado por embarque (atribuible al cliente), luego filtrado por texto.
   const reporte = useMemo(() => {
@@ -2364,13 +2370,14 @@ function Embarques({ datos }) {
   const nEmbReales = reporte.filter(r => !r.sinEmbarque).length;
 
   const rotuloRango = `${fmtLargo(desde)} → ${fmtLargo(hasta)}`;
-  const sufijo = (fCliente ? "_" + fCliente : "") + `_${desde}_${hasta}`;
+  const sufijoDepto = !fDeptos.length ? "" : fDeptos.length <= 2 ? "_" + fDeptos.join("_") : `_${fDeptos.length}_departamentos`;
+  const sufijo = (fCliente ? "_" + fCliente : "") + sufijoDepto + `_${desde}_${hasta}`;
 
   const filasReporte = () => [
-    ["Embarque", "Cliente(s)", "Turnos", "Personas", "Horas ordinarias", "Horas extra", "Horas totales", "Costo ₡", "Desde", "Hasta"],
-    ...reporte.map(r => [r.codigo, r.clientes.join(" | "), r.turnos, r.personas,
+    ["Embarque", "Cliente(s)", "Departamento(s)", "Turnos", "Personas", "Horas ordinarias", "Horas extra", "Horas totales", "Costo ₡", "Desde", "Hasta"],
+    ...reporte.map(r => [r.codigo, r.clientes.join(" | "), r.departamentos.join(" | "), r.turnos, r.personas,
       r.normales, r.extra, r.horas, r.costo, fmtLargo(r.primera), fmtLargo(r.ultima)]),
-    ["TOTAL", "", reporte.reduce((s,r)=>s+r.turnos,0), "", Math.round(totNormales*100)/100, Math.round(totExtraEmb*100)/100,
+    ["TOTAL", "", "", reporte.reduce((s,r)=>s+r.turnos,0), "", Math.round(totNormales*100)/100, Math.round(totExtraEmb*100)/100,
       Math.round(totHoras*100)/100, totCosto, "", ""],
   ];
 
@@ -2442,6 +2449,15 @@ function Embarques({ datos }) {
             <button className="chip" onClick={rangoMes}>Mes en curso</button>
             <button className="chip" onClick={rangoTodo}>Todo el historial</button>
           </div>
+          <div className="rot" style={{ marginTop: 14, marginBottom: 8 }}>Filtrar por departamento</div>
+          <div className="chips">
+            <button className="chip" aria-pressed={fDeptos.length === 0}
+              onClick={() => setFDeptos([])}>Todos los departamentos</button>
+            {datos.departamentos.map(d => (
+              <button key={d} className="chip" aria-pressed={fDeptos.includes(d)}
+                onClick={() => toggleDepto(d)}>{d}</button>
+            ))}
+          </div>
           <p className="kpi-s" style={{ marginTop: 10 }}>
             Suma el costo de todas las horas trabajadas por distintos colaboradores registradas bajo un mismo embarque.
             Cuando un turno no reparte horas entre sus embarques, se dividen en partes iguales. Las horas que no están
@@ -2476,7 +2492,7 @@ function Embarques({ datos }) {
           <div className="tabla-env">
             <table>
               <thead><tr>
-                <th>Embarque</th><th>Cliente(s)</th><th className="n">Turnos</th>
+                <th>Embarque</th><th>Cliente(s)</th><th>Departamento(s)</th><th className="n">Turnos</th>
                 <th className="n">Personas</th><th className="n">Horas ordinarias</th><th className="n">Horas extra</th><th className="n">Costo</th><th className="n">%</th>
               </tr></thead>
               <tbody>
@@ -2489,6 +2505,7 @@ function Embarques({ datos }) {
                       <div className="pista" style={{ marginTop: 5 }}><i style={{ width: `${(r.costo/maxCosto)*100}%`, background: r.sinEmbarque ? "var(--aviso)" : undefined }} /></div>
                     </td>
                     <td style={{ color: "var(--tinta-2)", fontSize: 12.5 }}>{r.clientes.join(", ") || "—"}</td>
+                    <td style={{ color: "var(--tinta-2)", fontSize: 12.5 }}>{r.departamentos.join(", ") || "—"}</td>
                     <td className="n">{r.turnos}</td>
                     <td className="n">{r.personas}</td>
                     <td className="n">{hh(r.normales)}</td>
@@ -2498,7 +2515,7 @@ function Embarques({ datos }) {
                   </tr>
                 ))}
                 <tr className="tot">
-                  <td>Total</td><td></td>
+                  <td>Total</td><td></td><td></td>
                   <td className="n">{reporte.reduce((s,r)=>s+r.turnos,0)}</td>
                   <td className="n"></td>
                   <td className="n">{hh(totNormales)}</td>
