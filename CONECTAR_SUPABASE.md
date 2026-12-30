@@ -22,6 +22,7 @@ Así, los datos ya no viven solo en el navegador: viven en Supabase y se compart
 | `supabse/rol_rh.sql` | ✅ **Corré 4º.** Crea el rol **rh** (solo lectura), bloquea la escritura en `app_estado` para ese rol y se lo asigna a `lamador@ologistics.com`. |
 | `supabse/usuarios.sql` | ✅ **Corré 3º.** Módulo de usuarios: RPC `listar_usuarios` y `asignar_rol` para el CRUD de la pestaña **Usuarios**. |
 | `supabse/supabase_migracion.sql` | Modelo normalizado avanzado (tablas + RPC). Opcional, no hace falta para que corra. |
+| `supabse/sincronizar_tablas.sql` | Copia cada guardado de la app a las tablas (`turno`, `embarque`, `colaborador`…). Correr después de `supabase_migracion.sql`. No cambia la app. |
 | `supabse/esquema.sql` | ⚠️ Versión para Postgres propio + Express. **NO lo corras en Supabase.** |
 | `out/supabase-config.js` | Tu URL y anon key. |
 | `out/supabase-bridge.js` | Cliente Supabase + login (`window.oloAuth`) + `window.storage` sobre `app_estado`. |
@@ -129,6 +130,16 @@ Deberías ver la fila `cedis:datos:v2` con los turnos registrados. Si abrís la 
 - **service_role key** → **NUNCA** la pongas en el frontend ni la subas al repo. Salta todo el RLS. Guardala solo en variables de entorno de servidor si algún día montás un backend.
 
 ⚠️ Recomendación de seguridad: como compartiste ambas llaves en texto, considerá **rotarlas** desde Dashboard → **Project Settings → API** cuando termines de configurar. La anon podés dejarla; la service_role conviene rotarla sí o sí.
+
+---
+
+## Datos en tablas (sin cambiar la app)
+
+Corré `supabse/sincronizar_tablas.sql` en el SQL Editor. Carga en las tablas todo lo que ya existe y, desde ahí, un trigger copia cada guardado. La app sigue usando `app_estado`; si la copia falla, el guardado no se cancela y el motivo queda en `public.sync_error`.
+
+- Es de una sola vía (app → tablas): lo que edités a mano en las tablas no llega a la app.
+- Los turnos que se borran en la app quedan archivados en `public.turno_eliminado`.
+- Si volvés a correr `supabase_migracion.sql`, corré este script otra vez después.
 
 ---
 
